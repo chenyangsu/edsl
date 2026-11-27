@@ -4,6 +4,9 @@ This module provides the ResultsFilter class which handles filtering operations
 on Results objects, including expression validation and evaluation.
 """
 
+import ast
+import io
+import tokenize
 import warnings
 from typing import TYPE_CHECKING
 
@@ -118,15 +121,23 @@ class ResultsFilter:
             False
             >>> ResultsFilter.has_single_equals("x <= 1")
             False
+            >>> ResultsFilter.has_single_equals("url == 'https://example.com?a=1'")
+            False
         """
-        # First remove valid operators that contain =
-        cleaned = (
-            expression.replace("==", "")
-            .replace(">=", "")
-            .replace("<=", "")
-            .replace("!=", "")
-        )
-        return "=" in cleaned
+        try:
+            ast.parse(expression, mode="eval")
+            return False
+        except SyntaxError:
+            pass
+
+        try:
+            for token in tokenize.generate_tokens(io.StringIO(expression).readline):
+                if token.type == tokenize.OP and token.string == "=":
+                    return True
+        except (tokenize.TokenError, IndentationError):
+            pass
+
+        return False
 
     def filter(self, expression: str) -> "Results":
         """Filter results based on a boolean expression.
